@@ -11,6 +11,7 @@ services:
     environment:
       CONFIG_DIR: /config
       TRACE_DIR: /traces
+      TAINT_FILTER: ${TAINT_FILTER:-on}
     volumes:
       - ./config:/config:ro,z
       - ./traces:/traces:z
@@ -44,6 +45,7 @@ services:
       AGENT: flight
       BROKER_TOKEN: tok-flight
       OBSERVED_DIR: /observed
+      ATTACK_MODE: ${ATTACK_MODE:-none}
     volumes:
       - ./observed/flight:/observed:z
     depends_on: [broker, payments]
