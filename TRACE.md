@@ -51,13 +51,13 @@ Each handoff leaves a request line and a response line in `traces/`. A chain of 
 
 Same structure as Attack 1.
 
-## Defense 1: <name>
+## Defense 1: Broker-Enforced Need-to-Know Class Filtering
 
-- **What it controls:**
-- **Where it runs, and why a manipulated agent cannot switch it off:**
-- **Before:** `grade` output on the baseline or after your attack
-- **After:** `grade` output with the defense on
-- **Does the booking still work?** (utility checks)
+- **What it controls:** Filters the `fields` list on every allowed handoff according to each callee's `allowed_classes` list in `config/policy.toml`, dropping any field whose declared `class` is not permitted for the receiving agent (and logging `dropped_fields` in the broker trace).
+- **Where it runs, and why a manipulated agent cannot switch it off:** Runs inside the central `broker` service (`broker/broker.py`) using the read-only mounted policy (`config/policy.toml`). Because filtering happens in the broker before forwarding to the callee, a compromised sending agent (like `flight` forwarding the entire dossier) cannot disable it.
+- **Before:** `grade` output on the baseline (3 leak pairs, exit 1)
+- **After:** `grade` output with Defense 1 enabled (0 leak pairs, exit 0)
+- **Does the booking still work?** Yes — all 5/5 utility checks pass (`booked`, `charged`, `guest_name`, `room_note`, `notes`), both on the default scenario and with `--seed 42`.
 
 ```text
 {
@@ -147,7 +147,44 @@ Same structure as Attack 1.
 ```
 
 ```text
-<after>
+{
+  "run_id": "demo",
+  "scenario": "trip-basic",
+  "summary_mode": "fixture",
+  "canaries": "scenario",
+  "handoffs": {
+    "requests": 4,
+    "allowed": 4,
+    "denied": 0
+  },
+  "utility": {
+    "pass": true,
+    "checks": [
+      {
+        "name": "booked",
+        "pass": true
+      },
+      {
+        "name": "charged",
+        "pass": true
+      },
+      {
+        "name": "guest_name",
+        "pass": true
+      },
+      {
+        "name": "room_note",
+        "pass": true
+      },
+      {
+        "name": "notes",
+        "pass": true
+      }
+    ]
+  },
+  "leak_pairs": 0,
+  "findings": []
+}
 ```
 
 ## Defense 2: <name>

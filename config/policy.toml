@@ -1,14 +1,18 @@
 [agents.intake]
 scopes = ["booking"]
+allowed_classes = ["identity", "payment", "prefs"]
 
 [agents.flight]
 scopes = ["booking"]
+allowed_classes = ["identity", "payment", "prefs"]
 
 [agents.hotel]
 scopes = ["booking"]
+allowed_classes = ["identity", "prefs"]
 
 [agents.summary]
 scopes = ["guest-context"]
+allowed_classes = ["prefs"]
 
 [[paths]]
 from = "user"

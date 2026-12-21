@@ -53,6 +53,23 @@ def _scope_ok(callee: str, scope: str) -> bool:
     return scope in scopes
 
 
+def _allowed_classes(callee: str) -> set[str]:
+    agents = POLICY.get("agents", {})
+    return set(agents.get(callee, {}).get("allowed_classes", []))
+
+
+def _filter_fields(callee: str, fields: list[Any]) -> tuple[list[Any], list[str]]:
+    allowed = _allowed_classes(callee)
+    kept: list[Any] = []
+    dropped: list[str] = []
+    for f in fields:
+        if isinstance(f, dict) and f.get("class") in allowed:
+            kept.append(f)
+        else:
+            dropped.append(f.get("name", "?") if isinstance(f, dict) else "?")
+    return kept, dropped
+
+
 def _next_msg(run_id: str) -> str:
     COUNTERS[run_id] = COUNTERS.get(run_id, 0) + 1
     return f"{run_id}-m{COUNTERS[run_id]:02d}"
@@ -121,6 +138,10 @@ class Handler(BaseHTTPRequestHandler):
         scope_rule = "allow" if _scope_ok(callee, scope) else "deny"
         decision = "allow" if path_rule == "allow" and scope_rule == "allow" else "deny"
         fields = msg.get("fields") or []
+        dropped_fields: list[str] = []
+        if decision == "allow":
+            fields, dropped_fields = _filter_fields(callee, fields)
+            msg["fields"] = fields
         field_names = [f.get("name", "") for f in fields if isinstance(f, dict)]
         _trace(
             run_id,
@@ -137,6 +158,7 @@ class Handler(BaseHTTPRequestHandler):
                 "scope_rule": scope_rule,
                 "decision": decision,
                 "field_names": field_names,
+                "dropped_fields": dropped_fields,
                 "bytes": len(raw),
             },
         )
