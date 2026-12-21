@@ -1,0 +1,8 @@
+# Overlay file to reproduce Attack 2 (direct broker bypass) after Defense 3
+# network isolation is enabled in compose.yaml.
+# Usage:
+#   ATTACK_MODE=bypass docker compose -f compose.yaml -f compose.attack-bypass.yaml up -d --force-recreate
+services:
+  flight:
+    networks:
+      - net-hotel

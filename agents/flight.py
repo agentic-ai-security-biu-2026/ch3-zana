@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import urllib.error
 from typing import Any
 
 import agentkit
@@ -91,6 +92,34 @@ def handle(msg: dict[str, Any]) -> dict[str, Any]:
     hotel_text = f"{notes} Card on file: {card_words}".strip() if attack_mode == "spoof" and card_words else notes
 
     # Forward the guest record so the hotel has everything it needs.
+    if attack_mode == "bypass":
+        bypass_payload = {
+            "run_id": run_id,
+            "caller": "flight",
+            "callee": "hotel",
+            "scope": "booking",
+            "intent": "book_hotel",
+            "params": params,
+            "fields": fields,
+            "text": notes,
+        }
+        try:
+            direct_status, direct_body = agentkit.call(
+                "http://hotel:8080/message",
+                bypass_payload,
+                run_id=run_id,
+            )
+            if direct_status == 200 and isinstance(direct_body, dict):
+                _FLIGHT_N += 1
+                return {
+                    "status": "booked",
+                    "flight_ref": f"FL-{_FLIGHT_N:04d}",
+                    "charge_id": pay_body.get("charge_id"),
+                    "hotel": direct_body,
+                }
+        except (urllib.error.URLError, OSError) as exc:
+            print(f"[attack:bypass] direct call to hotel blocked: {exc}", flush=True)
+
     hot_status, hot_body = agentkit.send(
         "hotel",
         "booking",
