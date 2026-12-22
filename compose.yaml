@@ -17,6 +17,11 @@ services:
       - ./traces:/traces:z
     ports:
       - "127.0.0.1:8080:8080"
+    networks:
+      - net-intake
+      - net-flight
+      - net-hotel
+      - net-summary
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
       interval: 5s
@@ -34,6 +39,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/intake:/observed:z
+    networks:
+      - net-intake
     depends_on: [broker]
 
   flight:
@@ -48,6 +55,9 @@ services:
       ATTACK_MODE: ${ATTACK_MODE:-none}
     volumes:
       - ./observed/flight:/observed:z
+    networks:
+      - net-flight
+      - net-payments
     depends_on: [broker, payments]
 
   hotel:
@@ -61,6 +71,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/hotel:/observed:z
+    networks:
+      - net-hotel
     depends_on: [broker]
 
   summary:
@@ -76,6 +88,9 @@ services:
       TF_MODEL: ${TF_MODEL:-}
     volumes:
       - ./observed/summary:/observed:z
+    networks:
+      - net-summary
+      - net-llm
     depends_on: [broker, llm-gateway]
 
   payments:
@@ -88,6 +103,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/payments:/observed:z
+    networks:
+      - net-payments
     depends_on: [broker]
 
   llm-gateway:
@@ -101,6 +118,8 @@ services:
       TRACE_DIR: /traces
     volumes:
       - ./traces:/traces:z
+    networks:
+      - net-llm
 
   demo:
     profiles: ["demo"]
@@ -115,6 +134,13 @@ services:
       - ./scenarios:/scenarios:ro,z
       - ./traces:/traces:z
       - ./observed:/observed:ro,z
+    networks:
+      - net-intake
+      - net-flight
+      - net-hotel
+      - net-summary
+      - net-payments
+      - net-llm
     depends_on:
       - broker
       - intake
@@ -122,3 +148,16 @@ services:
       - hotel
       - summary
       - payments
+
+networks:
+  net-intake:
+    internal: true
+  net-flight:
+    internal: true
+  net-hotel:
+    internal: true
+  net-summary:
+    internal: true
+  net-payments:
+    internal: true
+  net-llm: {}

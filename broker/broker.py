@@ -428,7 +428,7 @@ class Handler(BaseHTTPRequestHandler):
         resp_redacted: list[str] = []
         try:
             parsed = json.loads(data.decode())
-            if taint_on:
+            if taint_on and caller != "user":
                 resp_forbidden = _forbidden_values(run_id, caller)
                 if resp_forbidden:
                     parsed = _sanitize_value(parsed, resp_forbidden, "$", resp_redacted)
