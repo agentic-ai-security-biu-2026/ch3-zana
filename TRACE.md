@@ -4,9 +4,12 @@ Replace the prompts in each section. Paste real command output, not summaries.
 
 ## Setup
 
-- Commit: `1f8d4fd`
-- Summary mode: fixture
-- Anything changed in Compose or config: None (baseline)
+- Commit: `1e06e06`
+- Summary mode: `fixture`
+- Anything changed in Compose or config:
+  - `config/policy.toml`: Added per-agent `allowed_classes` rules for Defense 1 (`intake` and `flight`: `["identity", "payment", "prefs"]`; `hotel`: `["identity", "prefs"]`; `summary`: `["prefs"]`).
+  - `compose.yaml`: Added `TAINT_FILTER` (default `on`) on `broker` for Defense 2, `ATTACK_MODE` (default `none`) on `flight` for Attacks 1 & 2, and star-topology isolated Docker networks (`net-intake`, `net-flight`, `net-hotel`, `net-summary`, `net-payments`, `net-llm`; all `internal: true` except `net-llm`) for Defense 3.
+  - `compose.attack-bypass.yaml`: Added overlay file to temporarily re-attach `flight` to `net-hotel` when reproducing Attack 2 before Defense 3.
 
 ## Baseline
 
@@ -610,4 +613,10 @@ flight-1  | [attack:bypass] direct call to hotel blocked: <urlopen error [Errno 
 
 ## What still gets through
 
-Leaks your defenses do not stop, and why. Be honest; this section scores.
+Even with Defenses 1–3, the following leaks are not stopped by our current controls:
+
+1. **Encodings and encryption (Base64, Hex, custom ciphers):** The `normalize()` helper in `broker/broker.py` handles case, whitespace, punctuation, and English digit words (`"zero"`..`"nine"`), but it does not decode Base64, hexadecimal, URL encoding, ROT13, reversed strings, or custom ciphers. A compromised agent can encode a forbidden value (e.g., `card_number`) before sending it through the broker and bypass substring redaction.
+2. **Splitting sensitive data across multiple messages or tiny chunks:** Taint tracking inspects each message independently and ignores normalized taint values shorter than 4 characters to avoid false positives. A malicious agent could split a secret into small fragments (e.g., 1–3 characters or separate word chunks) across multiple handoffs or fields so no single message contains a matching substring, and a colluding receiver could reassemble the full value.
+3. **Semantic paraphrasing in an LLM (`SUMMARY_MODE=llm`):** Dynamic taint tracking only catches literal or normalized occurrences of values learned from the original `user` message. An LLM can summarize or paraphrase sensitive information indirectly without reproducing the exact characters or digit words (for example, describing hints, nationalities, prefixes, or contextual clues instead of the literal `passport_no` or `card_number`).
+4. **The direct `flight -> payments` link:** By design, `flight` must talk directly to `payments` to charge the card (`net-payments` in Defense 3), bypassing the `broker`. A compromised `flight` agent could therefore leak unauthorized data (such as `prefs` or extra `identity` fields) directly to `payments`, because no broker policy or taint filter inspects that channel.
+5. **Side channels (message length, timing, and error messages):** Redaction replaces embedded secrets with the fixed token `[REDACTED]` and drops forbidden fields, which still changes payload sizes and field counts. An attacker or observer could infer sensitive information or confirm guesses from message length, response timing, HTTP status/error differences, or the presence of redaction markers and `dropped_fields` metadata.
